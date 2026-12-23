@@ -1,0 +1,50 @@
+RNA FOLD BENCHMARK, SCALING AND QC-GATE STUDY
+ViennaRNA 2.8.0 | seed 7 | cap 100 sequences per family
+sequences evaluated: 540 across 7 families
+
+1) ACCURACY: mean base-pair F1 against reference structure, by family and program
+family        n_seq med_len | turner_mfe andronescu_mfe langdon_mfe  turner_mea
+tRNA            100     73 | 0.675      0.760          0.829        0.677       best=langdon_mfe
+5S_rRNA         100    117 | 0.544      0.565          0.557        0.561       best=andronescu_mfe
+Cobalamin       100    202 | 0.370      0.367          0.409        0.390       best=langdon_mfe
+Vault            75    100 | 0.552      0.493          0.563        0.567       best=turner_mea
+Plant_SRP        63    303 | 0.599      0.555          0.496        0.585       best=turner_mfe
+RNaseP_bact     100    327 | 0.547      0.552          0.544        0.597       best=turner_mea
+SSU_rRNA          2   1540 | 0.423      0.577          0.473        0.461       best=andronescu_mfe
+
+pooled mean F1 (all sequences): turner_mfe=0.544, andronescu_mfe=0.551, langdon_mfe=0.571, turner_mea=0.561
+distinct 'best program' across families: 4 of 7 families -> ['andronescu_mfe', 'langdon_mfe', 'turner_mea', 'turner_mfe']
+turner_mfe spread across families: best tRNA 0.675, worst Cobalamin 0.370
+
+2) COST AND SCALING (single core, this machine)
+log-log slope of runtime vs length: MFE 2.18, partition function + MEA 2.38 (ideal dynamic programming = 3)
+length     n_seq    mfe_s/seq     pf_s/seq core-h per 1M seq (mfe+pf)
+0-100        137       0.0033       0.0054              2.4
+100-200      184       0.0108       0.0193              8.4
+200-400      207       0.0553       0.1174             48.0
+400-800       10       0.1183       0.2916            113.9
+800-3000       2       2.0719       9.3458           3171.6
+assumed price 0.04 USD per core-hour (edit USD_PER_CORE_HOUR): 1M sequences of 200-400 nt = about 2 USD, 800+ nt = about 127 USD
+
+3) REFERENCE-FREE QC GATE: can a cheap signal predict which predictions to trust?
+Spearman(ensemble defect, F1) pooled = -0.314 ; Spearman(P(MFE structure), F1) pooled = 0.201
+within-family Spearman(ensemble defect, F1): tRNA -0.09, 5S_rRNA -0.51, Cobalamin -0.19, Vault -0.25, Plant_SRP -0.32, RNaseP_bact -0.31
+AUC of ensemble defect for spotting a poor prediction (F1 < 0.4), pooled: 0.639 (0.5 = no signal)
+budgeted gate: flag the 30% of predictions with the highest ensemble defect for review or a stronger program
+scope               n    F1_kept F1_flagged    F1_all
+ALL pooled        540      0.578      0.463     0.544
+tRNA              100      0.682      0.660     0.675
+5S_rRNA           100      0.615      0.377     0.544
+Cobalamin         100      0.380      0.347     0.370
+Vault              75      0.574      0.502     0.552
+Plant_SRP          63      0.626      0.536     0.599
+RNaseP_bact       100      0.575      0.480     0.547
+families where the kept 70% beat the family average: 6 of 6; mean uplift 0.028 F1
+
+4) READING THIS RESULT
+- Accuracy depends strongly on data type and on the parameter set; no single program wins everywhere.
+- Runtime grows steeply with length, so cost per sequence is set by the length distribution, not the count.
+- Where the ensemble-defect gate separates good from bad predictions, it can route work: accept cheap results,
+  send low-confidence ones to a stronger or slower program or to review, instead of scaling blindly.
+- Caveat: structures are Rfam-style reference annotations, not experimental truth; programs are ViennaRNA variants,
+  used here as a stand-in for the programs a team actually runs. The harness, not the tool, is the deliverable.
